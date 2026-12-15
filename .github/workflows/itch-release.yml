@@ -1,0 +1,46 @@
+# Uploads a game build to itch.io with butler. Runs only when you start it by hand
+# (Actions tab > "Release a game to itch.io" > Run workflow).
+# Needs a repo secret named BUTLER_API_KEY (itch.io > Settings > API keys).
+name: Release a game to itch.io
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_dir:
+        description: "Folder in this repo holding the exported build (e.g. builds/my-game-web)"
+        required: true
+      itch_target:
+        description: "itch.io project as user/game (e.g. myname/my-game)"
+        required: true
+      channel:
+        description: "Upload channel, e.g. html5, windows, linux, mac"
+        required: true
+        default: html5
+      version:
+        description: "Version label (optional)"
+        required: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install butler
+        run: |
+          curl -sSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d "$HOME/butler"
+          chmod +x "$HOME/butler/butler"
+          echo "$HOME/butler" >> "$GITHUB_PATH"
+      - name: Push to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          BUILD_DIR: ${{ inputs.build_dir }}
+          TARGET: ${{ inputs.itch_target }}
+          CHANNEL: ${{ inputs.channel }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$VERSION" ]; then
+            butler push "$BUILD_DIR" "$TARGET:$CHANNEL" --userversion "$VERSION"
+          else
+            butler push "$BUILD_DIR" "$TARGET:$CHANNEL"
+          fi
